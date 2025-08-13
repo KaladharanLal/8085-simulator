@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Doto:wght@100..900&display=swap" rel="stylesheet">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>8058 simulator</title>
+    <style>
+         *
+        {
+            margin:0;
+            padding:0;
+            box-sizing:border-box;
+            font-family: 'Arial';
+        }
+        body
+        {
+            display:flex;
+            justify-content:center;
+            align-items:center;
+            height: 100%;
+            width: 100%;
+            position: absolute;
+            background:#000000;
+            overflow: hidden;
+        }
+        #disp{
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            transform: translate(-50%, -50%);
+            font-size: 3em;
+            font-family: "Doto", sans-serif;
+            font-optical-sizing: auto;
+            font-weight: 900;
+            font-style: normal;
+            font-variation-settings: "ROND" 0;
+            /* text-transform: uppercase; */
+            caret-color: transparent;
+        }
+        #disp::placeholder {
+            color: rgb(186, 186, 186);
+            font-family: Arial;
+            font-weight: 100;
+        }
+    </style>
+</head>
+<body>
+    <input type="text" value="_" name="display" id="disp" oninput="update()" onchange="read()">
+    <script>
+        disp = document.getElementById('disp')
+        disp.value=""
+
+        // reg = new Array(65536).fill(0)
+        reg = {}
+        A = ""
+        H = ""
+        L = ""
+        B = ""
+        C = ""
+        D = ""
+        E = ""
+
+        commandMode = false
+        line = 0
+
+        opcode_dict = {
+            // Data Transfer Group
+            "MOV B,B": "40", "MOV B,C": "41", "MOV B,D": "42", "MOV B,E": "43",
+            "MOV B,H": "44", "MOV B,L": "45", "MOV B,M": "46", "MOV B,A": "47",
+            "MOV C,B": "48", "MOV C,C": "49", "MOV C,D": "4A", "MOV C,E": "4B",
+            "MOV C,H": "4C", "MOV C,L": "4D", "MOV C,M": "4E", "MOV C,A": "4F",
+            "MOV D,B": "50", "MOV D,C": "51", "MOV D,D": "52", "MOV D,E": "53",
+            "MOV D,H": "54", "MOV D,L": "55", "MOV D,M": "56", "MOV D,A": "57",
+            "MOV E,B": "58", "MOV E,C": "59", "MOV E,D": "5A", "MOV E,E": "5B",
+            "MOV E,H": "5C", "MOV E,L": "5D", "MOV E,M": "5E", "MOV E,A": "5F",
+            "MOV H,B": "60", "MOV H,C": "61", "MOV H,D": "62", "MOV H,E": "63",
+            "MOV H,H": "64", "MOV H,L": "65", "MOV H,M": "66", "MOV H,A": "67",
+            "MOV L,B": "68", "MOV L,C": "69", "MOV L,D": "6A", "MOV L,E": "6B",
+            "MOV L,H": "6C", "MOV L,L": "6D", "MOV L,M": "6E", "MOV L,A": "6F",
+            "MOV M,B": "70", "MOV M,C": "71", "MOV M,D": "72", "MOV M,E": "73",
+            "MOV M,H": "74", "MOV M,L": "75", "MOV M,A": "77",
+            "MOV A,B": "78", "MOV A,C": "79", "MOV A,D": "7A", "MOV A,E": "7B",
+            "MOV A,H": "7C", "MOV A,L": "7D", "MOV A,M": "7E", "MOV A,A": "7F",
+
+            "MVI B": "06", "MVI C": "0E", "MVI D": "16", "MVI E": "1E",
+            "MVI H": "26", "MVI L": "2E", "MVI M": "36", "MVI A": "3E",
+
+            "LXI B": "01", "LXI D": "11", "LXI H": "21", "LXI SP": "31",
+            "LDA": "3A", "STA": "32",
+            "LHLD": "2A", "SHLD": "22",
+            "LDAX B": "0A", "LDAX D": "1A",
+            "STAX B": "02", "STAX D": "12",
+            "XCHG": "EB",
+
+            // Arithmetic Group
+            "ADD B": "80", "ADD C": "81", "ADD D": "82", "ADD E": "83",
+            "ADD H": "84", "ADD L": "85", "ADD M": "86", "ADD A": "87",
+            "ADI": "C6",
+            "ADC B": "88", "ADC C": "89", "ADC D": "8A", "ADC E": "8B",
+            "ADC H": "8C", "ADC L": "8D", "ADC M": "8E", "ADC A": "8F",
+            "ACI": "CE",
+            "SUB B": "90", "SUB C": "91", "SUB D": "92", "SUB E": "93",
+            "SUB H": "94", "SUB L": "95", "SUB M": "96", "SUB A": "97",
+            "SUI": "D6",
+            "SBB B": "98", "SBB C": "99", "SBB D": "9A", "SBB E": "9B",
+            "SBB H": "9C", "SBB L": "9D", "SBB M": "9E", "SBB A": "9F",
+            "SBI": "DE",
+            "INR B": "04", "INR C": "0C", "INR D": "14", "INR E": "1C",
+            "INR H": "24", "INR L": "2C", "INR M": "34", "INR A": "3C",
+            "DCR B": "05", "DCR C": "0D", "DCR D": "15", "DCR E": "1D",
+            "DCR H": "25", "DCR L": "2D", "DCR M": "35", "DCR A": "3D",
+            "INX B": "03", "INX D": "13", "INX H": "23", "INX SP": "33",
+            "DCX B": "0B", "DCX D": "1B", "DCX H": "2B", "DCX SP": "3B",
+            "DAD B": "09", "DAD D": "19", "DAD H": "29", "DAD SP": "39",
+            "DAA": "27",
+
+            // Logical Group
+            "ANA B": "A0", "ANA C": "A1", "ANA D": "A2", "ANA E": "A3",
+            "ANA H": "A4", "ANA L": "A5", "ANA M": "A6", "ANA A": "A7",
+            "ANI": "E6",
+            "XRA B": "A8", "XRA C": "A9", "XRA D": "AA", "XRA E": "AB",
+            "XRA H": "AC", "XRA L": "AD", "XRA M": "AE", "XRA A": "AF",
+            "XRI": "EE",
+            "ORA B": "B0", "ORA C": "B1", "ORA D": "B2", "ORA E": "B3",
+            "ORA H": "B4", "ORA L": "B5", "ORA M": "B6", "ORA A": "B7",
+            "ORI": "F6",
+            "CMP B": "B8", "CMP C": "B9", "CMP D": "BA", "CMP E": "BB",
+            "CMP H": "BC", "CMP L": "BD", "CMP M": "BE", "CMP A": "BF",
+            "CPI": "FE",
+
+            // Branch Group
+            "JMP": "C3", "JC": "DA", "JNC": "D2", "JZ": "CA", "JNZ": "C2",
+            "JP": "F2", "JM": "FA", "JPE": "EA", "JPO": "E2",
+            "CALL": "CD", "CC": "DC", "CNC": "D4", "CZ": "CC", "CNZ": "C4",
+            "CP": "F4", "CM": "FC", "CPE": "EC", "CPO": "E4",
+            "RET": "C9", "RC": "D8", "RNC": "D0", "RZ": "C8", "RNZ": "C0",
+            "RP": "F0", "RM": "F8", "RPE": "E8", "RPO": "E0",
+            "PCHL": "E9",
+
+            // Stack & I/O Group
+            "PUSH B": "C5", "PUSH D": "D5", "PUSH H": "E5", "PUSH PSW": "F5",
+            "POP B": "C1", "POP D": "D1", "POP H": "E1", "POP PSW": "F1",
+            "XTHL": "E3", "SPHL": "F9",
+            "IN": "DB", "OUT": "D3",
+
+            // Control Group
+            "EI": "FB", "DI": "F3", "HLT": "76", "NOP": "00", "RST 0": "C7",
+            "RST 1": "CF", "RST 2": "D7", "RST 3": "DF",
+            "RST 4": "E7", "RST 5": "EF", "RST 6": "F7", "RST 7": "FF"
+        }
+
+             
+        update = () => {
+            t = disp.value
+            t2 = ""
+            t.split("").forEach(c => {
+                if(inside(c.toUpperCase()) && c!='_'){
+                    t2 += c.toUpperCase()
+                }
+            });
+            disp.value = t2
+            // console.log(inside(t2))
+        }
+
+        inside = (c) => {
+            all = [" ", ",", ":", "0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "A", "B", "C", "D", "E", "F", "G", "H", "I", "J", "K", "L", "M", "N", "O", "P", "Q", "R", "S", "T", "U", "V", "W", "X", "Y", "Z"]
+            for(i = 0; i<all.length; i++)
+            {
+                if(all[i] == c){
+                    return true
+                }
+            }
+            return false
+        }
+
+        clearall = () => {
+            disp.value = ""
+        }
+
+        init = () => {
+            disp.value = "_"
+        }
+
+        getDisp = (a, b) => {
+            return disp.value.split("").slice(a, b).join("") 
+        }
+        
+        document.addEventListener("keydown", function(event) {
+        if (event.key === "Backspace") {
+            if(disp.value.split("").at(-1) == "_"){
+                disp.value = getDisp(0, disp.value.split("").length-1)
+                cur = false
+            }
+            console.log("Backspace key pressed!");
+            // To prevent the default backspace behavior (e.g., navigating back in browser history)
+            // event.preventDefault(); 
+        }
+        if (event.key === "Escape") {
+            // Code to execute when backspace is pressed
+            commandMode = false
+            disp.value = ''
+            console.log("Escape key pressed!");
+            // To prevent the default backspace behavior (e.g., navigating back in browser history)
+            // event.preventDefault(); 
+        }
+        });
+
+        cur = true
+        blink = () => {
+            // console.log(disp.value.split("").slice(0, disp.value.split("").length-1).join(""))
+            if(disp.value.split("").at(-1) == "_"){
+                disp.value = getDisp(0, disp.value.split("").length-1)
+                cur = false
+            }else if(!cur){
+                disp.value += "_"
+            }else if(cur){
+                disp.value = getDisp(0, disp.value.split("").length-1)
+                disp.value += "_"
+            }
+            if(disp.value=="Invalid..."){
+                disp.value = ""
+            }
+            setTimeout(blink, 500);
+        }
+        blink()
+
+
+        hextoint = (h) => {
+            ans = 0
+            for(i = 0; i<h.length; i++){
+                switch(h[i]){
+                    case '1': ans += 1*16**i; break;
+                    case '2': ans += 2*16**i; break;
+                    case '3': ans += 3*16**i; break;
+                    case '4': ans += 4*16**i; break;
+                    case '5': ans += 5*16**i; break;
+                    case '6': ans += 6*16**i; break;
+                    case '7': ans += 7*16**i; break;
+                    case '8': ans += 8*16**i; break;
+                    case '9': ans += 9*16**i; break;
+                    case '0': ans += 0*16**i; break;
+                    case 'A': ans += 10*16**i; break;
+                    case 'B': ans += 11*16**i; break;
+                    case 'C': ans += 12*16**i; break;
+                    case 'D': ans += 13*16**i; break;
+                    case 'E': ans += 14*16**i; break;
+                    case 'F': ans += 15*16**i; break;
+                }
+            }
+            return ans
+        }
+        inttohex = (i) => {
+            ans = ""
+            while(i!=0){
+                switch(i%16){
+                    case 0 : ans = '0' + ans; break;
+                    case 1 : ans = '1' + ans; break;
+                    case 2 : ans = '2' + ans; break;
+                    case 3 : ans = '3' + ans; break;
+                    case 4 : ans = '4' + ans; break;
+                    case 5 : ans = '5' + ans; break;
+                    case 6 : ans = '6' + ans; break;
+                    case 7 : ans = '7' + ans; break;
+                    case 8 : ans = '8' + ans; break;
+                    case 9 : ans = '9' + ans; break;
+                    case 10 : ans = 'A' + ans; break;
+                    case 11 : ans = 'B' + ans; break;
+                    case 12 : ans = 'C' + ans; break;
+                    case 13 : ans = 'D' + ans; break;
+                    case 14 : ans = 'E' + ans; break;
+                    case 15 : ans = 'F' + ans; break;
+                }
+                i = parseInt(i/16)
+            }
+            return ans
+        }
+        
+        read = () => {
+            if(commandMode){
+                if(getDisp(4, 5)==":"){
+                    switch(getDisp(5, 8)){
+                        case "MOV" : reg[line] = opcode_dict[getDisp(5, 12)]; break;
+                        case "MVI" : 
+                        case "ADD" : 
+                        case "ADC" : 
+                        case "SUB" : 
+                        case "SBB" : 
+                        case "INR" : 
+                        case "DCR" : 
+                        case "INX" : 
+                        case "DCX" : 
+                        case "DAD" : 
+                        case "ANA" : 
+                        case "XRA" : 
+                        case "ORA" : 
+                        case "CMP" : 
+                        case "POP" : 
+                        case "RST" : reg[line] = opcode_dict[getDisp(5, 10)]; break;
+                        case "LXI" : if(getDisp(5, 11)=="LXI SP"){reg[line] = "31"}else{reg[line] = opcode_dict[getDisp(5, 10)]} break;
+                        case "LDA" :
+                        case "STA" : 
+                        case "ADI" : 
+                        case "ACI" : 
+                        case "SUI" : 
+                        case "SBI" : 
+                        case "DAA" : 
+                        case "ANI" : 
+                        case "XRI" : 
+                        case "ORI" : 
+                        case "CPI" : 
+                        case "JMP" : 
+                        case "JNC" : 
+                        case "JNZ" : 
+                        case "JPE" : 
+                        case "JPO" : 
+                        case "CNC" : 
+                        case "CNZ" : 
+                        case "CPE" : 
+                        case "CPO" : 
+                        case "RET" : 
+                        case "RNC" : 
+                        case "RNZ" : 
+                        case "RPE" : 
+                        case "RPO" : 
+                        case "OUT" : 
+                        case "HLT" : 
+                        case "NOP" : reg[line] = opcode_dict[getDisp(5, 8)]; break;
+                        // case "LHLD" :
+                        // case "SHLD" :
+                        // case "XCHG" : 
+                        // case "CALL" : 
+                        // case "PCHL" : reg[line] = opcode_dict[getDisp(5, 9)]; break;
+                        // case "LDAX" :
+                        // case "STAX" : reg[line] = opcode_dict[getDisp(5, 11)]; break;
+                        // case "PUSH" : 
+                        // case "SPHL" : 
+                        // case "PUSH" : 
+                        // case "PUSH PSW" : 
+                        // case "POP PSW" : 
+                        case "JC " : 
+                        case "DA " : 
+                        case "JZ " : 
+                        case "JP " : 
+                        case "JM " : 
+                        case "CC " : 
+                        case "DC " : 
+                        case "D4 " : 
+                        case "CZ " : 
+                        case "CP " : 
+                        case "CM " : 
+                        case "FC " : 
+                        case "EC " : 
+                        case "RC " : 
+                        case "RZ " : 
+                        case "RP " : 
+                        case "RM " : 
+                        case "IN " : 
+                        case "EI " : 
+                        case "DI " : reg[line] = opcode_dict[getDisp(5, 7)]; break;
+                    }
+                }
+                console.log(reg)
+            }else{
+                switch(getDisp(0, 2)){
+                    case "A ": assemble(); break;
+                    default : disp.value = "Invalid..."
+                }
+            }
+        }
+        assemble = () => {
+            console.log(getDisp(2, 6))
+            reg[getDisp(2, 6)] = "0"
+            console.log(reg)
+            commandMode = true
+            line = getDisp(2, 6)
+            disp.value = line+":"
+        }
+    </script>
+</body>
+</html>
